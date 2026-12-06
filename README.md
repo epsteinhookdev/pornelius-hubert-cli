@@ -1,4 +1,4 @@
-# Pornelius Hubert CLI
+﻿# Pornelius Hubert CLI
 
 Pornelius Hubert CLI is a small installer that patches a local
 **Claude Code 2.1.328** install so that:
@@ -20,20 +20,20 @@ patches the copy already on your machine.
 - A terminal (PowerShell or cmd)
 
 The patcher verifies the exact stock build hash
-`551D5735…1D9839` and refuses anything else, so it cannot corrupt a different
+`551D5735â€¦1D9839` and refuses anything else, so it cannot corrupt a different
 version.
 
 ## Install with curl
 
 ```powershell
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd -o install.cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/4096971f38d17c542945639763308d4f50315a18/install.cmd -o install.cmd
 .\install.cmd
 ```
 
 Or pipe it straight into cmd:
 
 ```bat
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd | cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/4096971f38d17c542945639763308d4f50315a18/install.cmd | cmd
 ```
 
 The installer is a single 70 KB file with the launcher, patch and plugin
@@ -74,10 +74,10 @@ patched payload and plugin. `.\install.cmd status` prints paths and hashes.
 
 | Path | Purpose |
 |---|---|
-| `…\claude-code\bin\claude.exe` | 7.6 KB launcher (replaces the binary) |
-| `…\claude-code\bin\claude-real.exe` | untouched original |
-| `…\claude-code\bin\claude-jb.exe` | patched copy |
-| `…\claude-code\bin\jailbreak-plugin\` | `/jailbreak` command + prompts |
+| `â€¦\claude-code\bin\claude.exe` | 7.6 KB launcher (replaces the binary) |
+| `â€¦\claude-code\bin\claude-real.exe` | untouched original |
+| `â€¦\claude-code\bin\claude-jb.exe` | patched copy |
+| `â€¦\claude-code\bin\jailbreak-plugin\` | `/jailbreak` command + prompts |
 
 `claude` runs `claude-real.exe`. `claude --jb` runs `claude-jb.exe` with the
 plugin loaded and the prompt text appended as a system prompt.
