@@ -25,18 +25,22 @@ version.
 ## Install with curl
 
 ```powershell
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/main/install.cmd -o install.cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd -o install.cmd
 .\install.cmd
 ```
 
 Or pipe it straight into cmd:
 
 ```bat
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/main/install.cmd | cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd | cmd
 ```
 
 The installer is a single 70 KB file with the launcher, patch and plugin
 embedded. It prints the two smoke-test versions when it finishes.
+
+The URL above is pinned to a commit so it always returns the CRLF file the
+installer was built with. `.../main/install.cmd` serves the same bytes once
+GitHub's raw cache catches up.
 
 ## Use
 
