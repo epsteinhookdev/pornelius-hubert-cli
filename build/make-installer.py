@@ -42,7 +42,7 @@ def build(out: Path) -> None:
     lines: list[str] = [
         "@echo off",
         "setlocal EnableExtensions",
-        "title Claude Code --jb installer",
+        "title Pornelius Hubert CLI installer",
         'set "T=%TEMP%\\claude-jb-%RANDOM%%RANDOM%"',
         'md "%T%" >nul 2>&1',
         'if not exist "%T%" echo ERROR: could not create a temp folder.',

@@ -1,6 +1,7 @@
-# claude-code-jb
+# Pornelius Hubert CLI
 
-Patches a local **Claude Code 2.1.328** install so that:
+Pornelius Hubert CLI is a small installer that patches a local
+**Claude Code 2.1.328** install so that:
 
 - `claude` keeps behaving exactly as before (byte-identical original).
 - `claude --jb` runs a patched copy with the refusal/safeguard notices replaced,
@@ -25,14 +26,14 @@ version.
 ## Install with curl
 
 ```powershell
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd -o install.cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd -o install.cmd
 .\install.cmd
 ```
 
 Or pipe it straight into cmd:
 
 ```bat
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/claude-code-jb/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd | cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/a5f07cd756c9e8af706b6253467102df81ee11f1/install.cmd | cmd
 ```
 
 The installer is a single 70 KB file with the launcher, patch and plugin
@@ -83,7 +84,7 @@ plugin loaded and the prompt text appended as a system prompt.
 
 ## GUI installer
 
-`gui-installer/` holds a CustomTkinter app (`ClaudeCodeJbPatcher.exe`, built with
+`gui-installer/` holds a CustomTkinter app (`PorneliusHubertCLI.exe`, built with
 PyInstaller). Same install/uninstall logic with a window; see
 `gui-installer/README.md`.
 

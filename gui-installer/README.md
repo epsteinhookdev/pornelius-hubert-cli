@@ -1,11 +1,11 @@
-# ClaudeCodeJbPatcher.exe
+# PorneliusHubertCLI.exe
 
 Single-file Windows installer for the patched Claude Code 2.1.328, built with
 PyInstaller (packed Python) + CustomTkinter.
 
 ## Run
 
-Double-click `dist\ClaudeCodeJbPatcher.exe`.
+Double-click `dist\PorneliusHubertCLI.exe`.
 
 - **Install patch** — patches the local `@anthropic-ai/claude-code` install.
 - **Uninstall** — restores the stock binary and removes the plugin.
@@ -17,15 +17,15 @@ copy.
 ## CLI (for scripting)
 
 ```cmd
-ClaudeCodeJbPatcher.exe --cli status
-ClaudeCodeJbPatcher.exe --cli install
-ClaudeCodeJbPatcher.exe --cli uninstall
+PorneliusHubertCLI.exe --cli status
+PorneliusHubertCLI.exe --cli install
+PorneliusHubertCLI.exe --cli uninstall
 ```
 
 A windowed build has no inherited console, so redirect to see output:
 
 ```cmd
-ClaudeCodeJbPatcher.exe --cli status > status.txt 2>&1
+PorneliusHubertCLI.exe --cli status > status.txt 2>&1
 ```
 
 ## What it changes

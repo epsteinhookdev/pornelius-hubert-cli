@@ -288,14 +288,14 @@ def run_gui() -> None:
     busy = {"v": False}
 
     header = ctk.CTkLabel(
-        app, text="Claude Code <patch>",
+        app, text="Pornelius Hubert CLI",
         font=ctk.CTkFont(size=24, weight="bold"),
     )
     header.pack(padx=24, pady=(22, 2), anchor="w")
 
     sub = ctk.CTkLabel(
         app,
-        text="Patches your local 2.1.328 install. Nothing is downloaded.",
+        text="Patches your local Claude Code 2.1.328 install. Nothing is downloaded.",
         font=ctk.CTkFont(size=13),
         text_color="#9aa0aa",
     )
