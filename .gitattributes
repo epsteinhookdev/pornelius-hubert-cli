@@ -1,8 +1,9 @@
 * text=auto
 
-*.cmd text eol=crlf
-*.ps1 text eol=crlf
-*.bat text eol=crlf
+# keep these byte-for-byte: batch parsing and PowerShell both expect CRLF
+*.cmd binary
+*.ps1 binary
+*.bat binary
 *.bin binary
 *.exe binary
 *.zip binary
