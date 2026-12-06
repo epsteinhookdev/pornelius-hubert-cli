@@ -1,0 +1,24 @@
+# Claude Code binaries are never committed
+claude.exe
+claude-real.exe
+claude-jb.exe
+claude-jb-*.exe
+claude-*.exe
+ClaudeCodeJbPatcher.exe
+
+# build output
+dist/
+__pycache__/
+*.pyc
+
+# local analysis artifacts (large, machine specific)
+analysis/
+claude-jb-local/
+bundle.js
+*.bak
+
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
