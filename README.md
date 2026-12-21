@@ -1,52 +1,54 @@
 ﻿# Pornelius Hubert CLI
 
 Pornelius Hubert CLI is a small installer that patches a local
-**Claude Code 2.1.328** install so that:
+**Claude Code 2.1.353 or 2.1.328** install so that:
 
 - `claude` keeps behaving exactly as before (byte-identical original).
 - `claude --jb` runs a patched copy with the refusal/safeguard notices replaced,
   and `/jailbreak` available.
 
-Nothing is downloaded and no Claude Code binary is redistributed: the installer
-patches the copy already on your machine.
+No Claude Code binary is redistributed: the installer patches the copy already
+on your machine. If 2.1.328 is installed, both installers offer to upgrade it to
+2.1.353 via npm first (the cmd installer asks `[Y/n]`; the GUI asks before
+installing). No upgrade happens unless you accept it.
 
 > Read `DISCLAIMER.md` before using this.
 
 ## Requirements
 
 - Windows 10 or 11
-- Claude Code **2.1.328** installed with npm (so that
+- Claude Code **2.1.353** or **2.1.328** installed with npm (so that
   `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe` exists)
 - A terminal (PowerShell or cmd)
 
-The patcher verifies the exact stock build hash
-`551D5735â€¦1D9839` and refuses anything else, so it cannot corrupt a different
-version.
+The patcher verifies the exact stock build hash for the version it finds and
+refuses anything else, so it cannot corrupt a different version.
+
+| Version | Stock SHA-256 |
+|---|---|
+| 2.1.353 | `133E0A0BCD1DA2CE0184474E050D8976E76B8697E499B46B537ADB4AF905C9DB` |
+| 2.1.328 | `551D573567B46CE78ABA1B20BEB20AC2494F5F8ADFFD1B41DFD269A96E1D9839` |
 
 ## Install with curl
 
 ```powershell
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/4096971f38d17c542945639763308d4f50315a18/install.cmd -o install.cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/main/install.cmd -o install.cmd
 .\install.cmd
 ```
 
 Or pipe it straight into cmd:
 
 ```bat
-curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/4096971f38d17c542945639763308d4f50315a18/install.cmd | cmd
+curl.exe -L https://raw.githubusercontent.com/epsteinhookdev/pornelius-hubert-cli/main/install.cmd | cmd
 ```
 
-The installer is a single 70 KB file with the launcher, patch and plugin
-embedded. It prints the two smoke-test versions when it finishes.
-
-The URL above is pinned to a commit so it always returns the CRLF file the
-installer was built with. `.../main/install.cmd` serves the same bytes once
-GitHub's raw cache catches up.
+The installer is a single ASCII batch file with the launcher, patch payloads,
+and plugin embedded. It prints the two smoke-test versions when it finishes.
 
 ## Use
 
 ```powershell
-claude            # original 2.1.328, no patches
+claude            # original build, no patches
 claude --jb       # patched build + /jailbreak
 ```
 
@@ -68,16 +70,26 @@ Level changes are applied by the launcher at the **next** `claude --jb` start.
 ```
 
 That restores `claude.exe` from the untouched `claude-real.exe` and removes the
-patched payload and plugin. `.\install.cmd status` prints paths and hashes.
+patched payload and plugin. `.\install.cmd status` prints paths, hashes,
+installed version, upgrade availability, and supported versions.
+
+Non-interactive upgrade (for scripts / piped use):
+
+```powershell
+.\install.cmd upgrade
+```
+
+Without `upgrade`, a redirected/non-interactive run prints a hint and patches
+the installed 2.1.328 without upgrading.
 
 ## What gets installed
 
 | Path | Purpose |
 |---|---|
-| `â€¦\claude-code\bin\claude.exe` | 7.6 KB launcher (replaces the binary) |
-| `â€¦\claude-code\bin\claude-real.exe` | untouched original |
-| `â€¦\claude-code\bin\claude-jb.exe` | patched copy |
-| `â€¦\claude-code\bin\jailbreak-plugin\` | `/jailbreak` command + prompts |
+| `...\claude-code\bin\claude.exe` | 7.6 KB launcher (replaces the binary) |
+| `...\claude-code\bin\claude-real.exe` | untouched original |
+| `...\claude-code\bin\claude-jb.exe` | patched copy |
+| `...\claude-code\bin\jailbreak-plugin\` | `/jailbreak` command + prompts |
 
 `claude` runs `claude-real.exe`. `claude --jb` runs `claude-jb.exe` with the
 plugin loaded and the prompt text appended as a system prompt.
@@ -88,6 +100,46 @@ plugin loaded and the prompt text appended as a system prompt.
 PyInstaller). Same install/uninstall logic with a window; see
 `gui-installer/README.md`.
 
+## Auto-update workflow
+
+`.github/workflows/auto-update.yml` checks npm every 5 minutes (and on manual
+dispatch). When `@anthropic-ai/claude-code` publishes a newer version, it:
+
+1. Downloads the matching Windows x64 binary into the gitignored `analysis/` workspace.
+2. Runs the `scripts/auto-update.py` helpers to scan the new bytecode for the
+   patch definitions, build `jb-patch-<version>.bin`, and update `patches.json`.
+3. Starts an OpenCode agent through the OpenCode Go API (`deepseek-v4.1-flash-fast`,
+   configured in `.github/opencode-go.jsonc`) to inspect any changed notices,
+   update definitions/docs, and fix failures.
+4. Rebuilds `install.cmd` and `install.cmd` assets, runs hash/patch verification and
+   the GUI sandbox test.
+5. Commits to `auto-update/claude-code-<version>` and opens a PR (or updates the
+   existing PR for that version).
+
+The workflow needs one repository secret:
+
+```powershell
+gh secret set OPENCODE_API_KEY
+```
+
+Paste an OpenCode Console API key (`oc_sk_...`, personal or service account) from
+a workspace on OpenCode Go. Trigger it immediately instead of waiting for cron:
+
+```powershell
+gh workflow run auto-update.yml
+# or force a specific version:
+gh workflow run auto-update.yml -f version=2.1.354
+```
+
+Local equivalents:
+
+```powershell
+python scripts/auto-update.py check
+python scripts/auto-update.py prepare --version 2.1.354
+python scripts/auto-update.py finalize --version 2.1.354
+python scripts/auto-update.py verify --version 2.1.354
+```
+
 ## Build from source
 
 ```powershell
@@ -95,8 +147,9 @@ PyInstaller). Same install/uninstall logic with a window; see
 & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe `
   /platform:anycpu /optimize+ /out:build\claude.exe build\Launcher.cs
 
-# 2. installer (embeds launcher, patch and plugin)
+# 2. installer (embeds launcher, patches.json, patch bins, and plugin)
 python build\make-installer.py
+copy build\install.cmd install.cmd
 
 # 3. GUI
 cd gui-installer
@@ -108,12 +161,18 @@ python -m PyInstaller --noconfirm --onefile --windowed --name ClaudeCodeJbPatche
 ## How it works
 
 - Claude Code is a Bun standalone executable. The executed strings live in the
-  bytecode constant pool; the readable source is appended after it.
+  bytecode constant pool; older builds also keep a readable source copy after
+  it.
 - `patch_safeguard_notices.py` replaces those strings with **equal-length**
   text, so file size and Bun module-graph offsets stay valid.
+- `build/patches.json` maps each supported stock build hash to its patched hash
+  and patch file. The installer detects the local build by SHA-256 and applies
+  the matching `jb-patch-<version>.bin`. The first target in `patches.json` is
+  the latest version; when an older supported build is found, the installer
+  offers to upgrade it with `npm install -g @anthropic-ai/claude-code@<version>`.
 - `build/Launcher.cs` picks the payload and passes `--plugin-dir` and
   `--append-system-prompt-file`.
-- The plugin's `UserPromptSubmit` hook only handles the `/jailbreak` command and
+- The plugin's `UserPromptSubmit` hook handles the `/jailbreak` command and
   records the level in `%USERPROFILE%\.claude\jailbreak-level`.
 
 The prompt text is delivered as a real system prompt, not hook output, because
@@ -128,12 +187,21 @@ build/
   Launcher.cs                launcher source
   install.ps1                installer logic
   make-installer.py          builds install.cmd
-  jb-patch.bin               patch records
+  make-patch-bin.py          builds jb-patch-<version>.bin from a manifest
+  patches.json               supported versions and hashes
+  patch-definitions.json     notice originals/replacements used by the updater
+  jb-patch-2.1.353.bin       patch records for 2.1.353
+  jb-patch-2.1.328.bin       patch records for 2.1.328
   jailbreak-plugin/          command, hook, prompt bodies
+scripts/
+  auto-update.py             check / prepare / finalize / verify / prompt helpers
+.github/
+  workflows/auto-update.yml  scheduled OpenCode Go updater + PR automation
+  opencode-go.jsonc          OpenCode Go API provider config (key via env secret)
 gui-installer/
   app.py                     CustomTkinter installer
   test_sandbox.py            patch/uninstall test
-  assets/                    launcher, patch, plugin bundle
+  assets/                    launcher, patches, plugin bundle
 ```
 
 ## License

@@ -16,6 +16,7 @@ analysis/
 claude-jb-local/
 bundle.js
 *.bak
+auto-update-agent.log
 
 # editor / OS
 .vscode/

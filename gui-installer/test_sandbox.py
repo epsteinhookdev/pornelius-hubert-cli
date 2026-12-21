@@ -1,24 +1,30 @@
 """Sandbox test: patch/uninstall a copy, without touching the real install."""
 
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 import app as A
 
-TARGET = A.find_claude_bin()
-REAL = TARGET.parent / "claude-real.exe"
-if not REAL.is_file():
-    REAL = TARGET
-
 
 def main() -> int:
-    assert REAL.is_file(), "stock binary missing"
-    assert A.sha256(REAL) == A.STOCK_SHA, "stock hash mismatch"
+    if len(sys.argv) > 1:
+        source = Path(sys.argv[1]).resolve()
+    else:
+        target = A.find_claude_bin()
+        real = target.parent / "claude-real.exe"
+        source = real if real.is_file() else target
+
+    assert source.is_file(), f"stock binary missing: {source}"
+    src_sha = A.sha256(source)
+    patch_target = A.find_target(src_sha)
+    assert patch_target is not None, f"stock hash not supported: {src_sha}"
+    print("testing Claude Code", patch_target["version"], "source:", source)
 
     sandbox = Path(tempfile.mkdtemp(prefix="ccpatch-"))
     fake = sandbox / "claude.exe"
-    shutil.copy2(REAL, fake)
+    shutil.copy2(source, fake)
     print("sandbox:", sandbox)
 
     A.find_claude_bin = lambda: fake          # redirect discovery
@@ -28,6 +34,11 @@ def main() -> int:
 
     info = inst.status()
     assert info["state"] == "stock", info
+    assert info["version"] == patch_target["version"], info
+    assert info["latest_version"] == A.latest_target()["version"], info
+    assert info["upgrade_available"] == (
+        patch_target["version"] != A.latest_target()["version"]
+    ), info
 
     inst.install()
     info = inst.status()
@@ -36,12 +47,12 @@ def main() -> int:
     assert info["sha"] == A.LAUNCHER_SHA
 
     jb = sandbox / "claude-jb.exe"
-    assert jb.is_file() and A.sha256(jb) == A.PATCHED_SHA
+    assert jb.is_file() and A.sha256(jb) == patch_target["patched_sha256"].upper()
     assert (sandbox / "jailbreak-plugin/hooks/hooks.json").is_file()
     assert (sandbox / "claude-real.exe").is_file()
 
     inst.install()  # idempotent second run
-    assert A.sha256(jb) == A.PATCHED_SHA
+    assert A.sha256(jb) == patch_target["patched_sha256"].upper()
 
     inst.uninstall()
     info = inst.status()

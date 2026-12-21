@@ -1,0 +1,140 @@
+name: Auto-update Claude Code support
+
+on:
+  schedule:
+    # GitHub cron is UTC and best-effort; every 5 minutes catches new npm releases quickly.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Claude Code version to update to (blank = latest on npm)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-update-claude-code
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check npm for a newer Claude Code
+        id: check
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: python scripts/auto-update.py check
+
+      - name: Install OpenCode CLI
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        run: |
+          npm install -g @opencode/cli@latest
+          opencode --version
+
+      - name: Prepare candidate patch
+        if: steps.check.outputs.needs_update == 'true'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: python scripts/auto-update.py prepare --version "$env:TARGET_VERSION"
+
+      - name: Run OpenCode Go updater agent
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: |
+          if (-not $env:OPENCODE_API_KEY) {
+            Write-Error "Missing repository secret OPENCODE_API_KEY. Create an OpenCode Go API key in the Console and add it as a repository secret."
+            exit 1
+          }
+          $configDir = Join-Path $env:RUNNER_TEMP "opencode-config"
+          New-Item -ItemType Directory -Force (Join-Path $configDir "opencode") | Out-Null
+          Copy-Item ".github/opencode-go.jsonc" (Join-Path $configDir "opencode\opencode.jsonc") -Force
+          $env:XDG_CONFIG_HOME = $configDir
+          $prompt = python scripts/auto-update.py prompt --version "$env:TARGET_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & opencode run --standalone --auto --format json --model "opencode-go-api/deepseek-v4.1-flash-fast" --title "Auto-update Claude Code to $env:TARGET_VERSION" "$prompt" *> auto-update-agent.log
+          $rc = $LASTEXITCODE
+          Get-Content auto-update-agent.log -Tail 160
+          if ($rc -ne 0) { exit $rc }
+
+      - name: Finalize artifacts
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: python scripts/auto-update.py finalize --version "$env:TARGET_VERSION"
+
+      - name: Verify update
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: |
+          python scripts/auto-update.py verify --version "$env:TARGET_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python gui-installer/test_sandbox.py "analysis/claude-code-$env:TARGET_VERSION/build/claude-real.exe"
+
+      - name: Open pull request
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          $branch = "auto-update/claude-code-$env:TARGET_VERSION"
+          git checkout -B $branch
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Error "No changes were produced by the updater."
+            exit 1
+          }
+          $title = "Auto-update Claude Code to $env:TARGET_VERSION"
+          git commit -m $title
+          git push --force origin $branch
+          $existing = gh pr list --head $branch --json number --jq '.[0].number'
+          if ($existing) {
+            Write-Host "Updated existing PR #$existing"
+            exit 0
+          }
+          $body = @"
+          Automated update to Claude Code $env:TARGET_VERSION.
+
+          - Generated with OpenCode Go (deepseek-v4.1-flash-fast).
+          - Verified stock and patched hashes, equal-length patch application, and installer sandbox tests.
+          - Workflow run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
+          "@
+          gh pr create --base main --head $branch --title $title --body $body
+
+      - name: Upload updater diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-update-diagnostics-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            auto-update-agent.log
+            analysis/claude-code-*/prepare-result.json

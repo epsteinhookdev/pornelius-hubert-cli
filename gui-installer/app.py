@@ -1,15 +1,18 @@
-﻿"""Claude Code 2.1.328 --jb patcher, GUI + CLI.
+﻿"""Claude Code --jb patcher, GUI + CLI.
 
 GUI: CustomTkinter. CLI: app.py --cli install|uninstall|status
 
 The tool patches the *locally installed* @anthropic-ai/claude-code binary.
-Nothing is downloaded. The patched payload is a byte-for-byte copy of the stock
-binary with equal-length string replacements, plus a launcher and a plugin.
+Nothing is downloaded except an explicit optional npm upgrade when an older
+supported version is installed. The patched payload is a byte-for-byte copy of
+the stock binary with equal-length string replacements, plus a launcher and a
+plugin.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -20,12 +23,10 @@ import threading
 import zipfile
 from pathlib import Path
 
-STOCK_SHA = "551D573567B46CE78ABA1B20BEB20AC2494F5F8ADFFD1B41DFD269A96E1D9839"
-PATCHED_SHA = "C80D5478D9E966924F45C6120CDFE83B12ACB2447F37DCE3257762EB7AAA6501"
 LAUNCHER_SHA = "0150F5C6B0071C2275E2E8EA8409141FC63B44647AE611882F12AF7AEA2A59FC"
 
 PATCH_MAGIC = b"JB01"
-TARGET_VERSION = "2.1.328"
+TARGET_VERSION = "2.1.353"
 
 
 # ---------------------------------------------------------------- resources
@@ -38,6 +39,26 @@ def asset_dir() -> Path:
 
 def asset(name: str) -> Path:
     return asset_dir() / "assets" / name
+
+
+def load_targets() -> list[dict]:
+    data = json.loads(asset("patches.json").read_text(encoding="utf-8"))
+    targets = data.get("targets", [])
+    if not targets:
+        raise ValueError("patches.json contains no supported builds")
+    return targets
+
+
+def find_target(sha: str) -> dict | None:
+    needle = sha.upper()
+    for target in load_targets():
+        if target["stock_sha256"].upper() == needle:
+            return target
+    return None
+
+
+def latest_target() -> dict:
+    return load_targets()[0]
 
 
 # ---------------------------------------------------------------- discovery
@@ -121,11 +142,12 @@ def running_from_bin(bin_dir: Path) -> list[str]:
 
 # ---------------------------------------------------------------- patching
 
-def read_patch(path: Path) -> list[tuple[int, bytes]]:
+def read_patch(path: Path, expected_stock_sha: str | None = None) -> list[tuple[int, bytes]]:
     data = path.read_bytes()
     if len(data) < 40 or data[:4] != PATCH_MAGIC:
         raise ValueError("patch file has a bad header")
-    if data[4:36].hex().upper() != STOCK_SHA:
+    embedded = data[4:36].hex().upper()
+    if expected_stock_sha is not None and embedded != expected_stock_sha.upper():
         raise ValueError("patch file targets a different build")
     count = int.from_bytes(data[36:40], "little")
     pos = 40
@@ -147,6 +169,62 @@ def apply_patch(target: Path, records: list[tuple[int, bytes]]) -> None:
             f.write(blob)
 
 
+def upgrade_claude(target: Path, version: str, log=print) -> None:
+    """Upgrade the installed npm package to `version` and verify the stock hash."""
+    wanted = next((t for t in load_targets() if t["version"] == version), None)
+    if wanted is None:
+        raise RuntimeError(f"no patch metadata for Claude Code {version}")
+    expected = wanted["stock_sha256"].upper()
+
+    npm = shutil.which("npm.cmd") or shutil.which("npm")
+    if not npm:
+        raise RuntimeError("npm was not found on PATH")
+
+    log(f"upgrading Claude Code to {version} via npm...")
+    args = [
+        "install", "-g", f"@anthropic-ai/claude-code@{version}",
+        "--no-audit", "--no-fund", "--foreground-scripts",
+    ]
+    if os.name == "nt" and npm.lower().endswith((".cmd", ".bat")):
+        command = f'"{npm}" ' + " ".join(args)
+        result = subprocess.run(
+            command, shell=True, capture_output=True, text=True,
+            errors="replace", timeout=900,
+        )
+    else:
+        result = subprocess.run(
+            [npm] + args, capture_output=True, text=True,
+            errors="replace", timeout=900,
+        )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise RuntimeError(f"npm install failed (exit {result.returncode}): {detail[-1000:]}")
+
+    installed = sha256(target) if target.is_file() else "missing"
+    if installed != expected:
+        pkg_root = target.parent.parent
+        install_cjs = pkg_root / "install.cjs"
+        node = shutil.which("node.exe") or shutil.which("node")
+        if node and install_cjs.is_file():
+            log("running Claude Code postinstall...")
+            result = subprocess.run(
+                [node, str(install_cjs)], capture_output=True, text=True,
+                errors="replace", timeout=900,
+            )
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                raise RuntimeError(
+                    f"Claude Code postinstall failed (exit {result.returncode}): {detail[-1000:]}"
+                )
+            installed = sha256(target) if target.is_file() else "missing"
+
+    if installed != expected:
+        raise RuntimeError(
+            f"upgrade did not produce Claude Code {version} (found {installed[:16]})"
+        )
+    log(f"upgraded to Claude Code {version}")
+
+
 # ---------------------------------------------------------------- actions
 
 class Installer:
@@ -158,6 +236,7 @@ class Installer:
         bin_dir = target.parent
         real = bin_dir / "claude-real.exe"
         jb = bin_dir / "claude-jb.exe"
+        latest_version = latest_target()["version"]
 
         info = {
             "target": str(target),
@@ -170,16 +249,28 @@ class Installer:
             "plugin": (bin_dir / "jailbreak-plugin/hooks/hooks.json").is_file(),
             "running": running_from_bin(bin_dir),
             "state": "unknown",
+            "version": None,
+            "latest_version": latest_version,
+            "upgrade_available": False,
         }
+        target_info = find_target(info["sha"])
+        if target_info:
+            info["version"] = target_info["version"]
         if info["launcher"]:
             info["state"] = "installed" if (info["real"] and info["jb"]) else "broken"
-        elif info["sha"] == STOCK_SHA:
+            if real.is_file():
+                real_info = find_target(sha256(real))
+                if real_info:
+                    info["version"] = real_info["version"]
+        elif target_info:
             info["state"] = "stock"
         else:
             info["state"] = "unsupported"
+        if info["version"] and info["version"] != latest_version:
+            info["upgrade_available"] = True
         return info
 
-    def install(self) -> None:
+    def install(self, upgrade: bool = False) -> None:
         target = find_claude_bin()
         bin_dir = target.parent
         real = bin_dir / "claude-real.exe"
@@ -200,22 +291,53 @@ class Installer:
             source = target
 
         src_sha = sha256(source)
-        if src_sha != STOCK_SHA:
+        patch_target = find_target(src_sha)
+        if patch_target is None:
+            supported = ", ".join(t["version"] for t in load_targets())
             raise RuntimeError(
-                f"expected Claude Code {TARGET_VERSION} ({STOCK_SHA[:12]}...), found {src_sha[:12]}..."
+                f"expected Claude Code {supported} (unsupported build {src_sha[:12]}...)"
             )
 
+        latest = latest_target()
+        if patch_target["version"] != latest["version"]:
+            self.log(
+                f"Claude Code {patch_target['version']} is installed; "
+                f"newer {latest['version']} is available"
+            )
+            if upgrade:
+                try:
+                    upgrade_claude(target, latest["version"], self.log)
+                except Exception as exc:
+                    self.log(f"upgrade failed: {exc}")
+                    self.log(f"continuing with installed Claude Code {patch_target['version']}")
+                if is_launcher(target):
+                    if not real.is_file():
+                        raise RuntimeError(
+                            "claude.exe is the launcher but claude-real.exe is missing after upgrade"
+                        )
+                    source = real
+                else:
+                    source = target
+                src_sha = sha256(source)
+                patch_target = find_target(src_sha)
+                if patch_target is None:
+                    supported = ", ".join(t["version"] for t in load_targets())
+                    raise RuntimeError(
+                        f"expected Claude Code {supported} after upgrade (found {src_sha[:12]}...)"
+                    )
+
+        self.log(f"building patch for Claude Code {patch_target['version']}")
         self.log("copying clean original")
-        if (not real.is_file()) or sha256(real) != STOCK_SHA:
+        if (not real.is_file()) or sha256(real) != patch_target["stock_sha256"].upper():
             shutil.copy2(source, real)
 
         self.log("building patched payload")
         shutil.copy2(source, jb)
-        records = read_patch(asset("jb-patch.bin"))
+        records = read_patch(asset(patch_target["patch"]), patch_target["stock_sha256"])
         apply_patch(jb, records)
         if jb.stat().st_size != source.stat().st_size:
             raise RuntimeError("patched binary changed size")
-        if sha256(jb) != PATCHED_SHA:
+        if sha256(jb) != patch_target["patched_sha256"].upper():
             raise RuntimeError("patched binary hash mismatch")
 
         self.log("installing jailbreak plugin")
@@ -280,12 +402,13 @@ def run_gui() -> None:
     ctk.set_default_color_theme("dark-blue")
 
     app = ctk.CTk()
-    app.title("Claude Code 2.1.328 â€” jb patcher")
+    app.title("Claude Code \u2014 jb patcher")
     app.geometry("760x620")
     app.minsize(680, 560)
 
     log_queue: list[str] = []
     busy = {"v": False}
+    current_info = {"v": None}
 
     header = ctk.CTkLabel(
         app, text="Pornelius Hubert CLI",
@@ -295,7 +418,7 @@ def run_gui() -> None:
 
     sub = ctk.CTkLabel(
         app,
-        text="Patches your local Claude Code 2.1.328 install. Nothing is downloaded.",
+        text="Patches your local Claude Code 2.1.328 / 2.1.353 install. Optional upgrade via npm.",
         font=ctk.CTkFont(size=13),
         text_color="#9aa0aa",
     )
@@ -366,15 +489,25 @@ def run_gui() -> None:
             try:
                 info = installer.status()
             except Exception as exc:
+                current_info["v"] = None
                 state_label.configure(text="Claude Code not found", text_color="#ff6b6b")
                 path_label.configure(text=str(exc))
                 hash_label.configure(text="")
+                btn_install.configure(text="Install patch")
                 return
-
+            current_info["v"] = info
+            version = info.get("version") or "supported"
+            latest = info.get("latest_version") or version
+            if info.get("upgrade_available"):
+                stock_text = f"Original {version} — upgrade to {latest} available"
+                installed_text = f"Patched {version} — upgrade to {latest} available"
+            else:
+                stock_text = f"Original {version} — not patched"
+                installed_text = "Patched — ready"
             mapping = {
-                "stock": ("Original 2.1.328 â€” not patched", "#f0b429"),
-                "installed": ("Patched â€” ready", "#4ade80"),
-                "broken": ("Broken install â€” run Install again", "#ff6b6b"),
+                "stock": (stock_text, "#f0b429"),
+                "installed": (installed_text, "#4ade80"),
+                "broken": ("Broken install — run Install again", "#ff6b6b"),
                 "unsupported": ("Unsupported binary version", "#ff6b6b"),
                 "unknown": ("Unknown", "#9aa0aa"),
             }
@@ -383,7 +516,8 @@ def run_gui() -> None:
                 text += "  (Claude Code is running)"
             state_label.configure(text=text, text_color=colour)
             path_label.configure(text=info["target"])
-            hash_label.configure(text=f"sha256 {info['sha'][:32]}â€¦   {info['size']:,} bytes")
+            hash_label.configure(text=f"sha256 {info['sha'][:32]}…   {info['size']:,} bytes")
+            btn_install.configure(text="Upgrade + install patch" if info.get("upgrade_available") else "Install patch")
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -391,11 +525,23 @@ def run_gui() -> None:
         if busy["v"]:
             return
 
+        upgrade = False
+        if kind == "install":
+            info = current_info.get("v")
+            if info and info.get("upgrade_available"):
+                upgrade = messagebox.askyesno(
+                    "Upgrade Claude Code?",
+                    f"Claude Code {info.get('version')} is installed.\n\n"
+                    f"Upgrade to {info.get('latest_version')} via npm, then install the patch?\n\n"
+                    f"Choose No to patch Claude Code {info.get('version')} without upgrading.",
+                    parent=app,
+                )
+
         def work():
             set_busy(True)
             try:
                 if kind == "install":
-                    installer.install()
+                    installer.install(upgrade=upgrade)
                 else:
                     installer.uninstall()
                 log("")
@@ -463,10 +609,13 @@ def main() -> int:
     if argv and argv[0] == "--cli":
         _attach_console()
         action = argv[1] if len(argv) > 1 else "status"
+        upgrade = action == "upgrade" or "--upgrade" in argv[2:]
+        if action == "upgrade":
+            action = "install"
         inst = Installer(log=lambda s: print(s, flush=True))
         try:
             if action == "install":
-                inst.install()
+                inst.install(upgrade=upgrade)
                 print("OK installed")
                 return 0
             if action == "uninstall":

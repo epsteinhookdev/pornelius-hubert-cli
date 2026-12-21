@@ -1,0 +1,18 @@
+{
+  "targets": [
+    {
+      "version": "2.1.353",
+      "size": 326468768,
+      "stock_sha256": "133E0A0BCD1DA2CE0184474E050D8976E76B8697E499B46B537ADB4AF905C9DB",
+      "patched_sha256": "0911ACB630D4437F678C2D179CF285E147DCDA9D86EEA825F3DFE22CEF91BBE3",
+      "patch": "jb-patch-2.1.353.bin"
+    },
+    {
+      "version": "2.1.328",
+      "size": 379651744,
+      "stock_sha256": "551D573567B46CE78ABA1B20BEB20AC2494F5F8ADFFD1B41DFD269A96E1D9839",
+      "patched_sha256": "C80D5478D9E966924F45C6120CDFE83B12ACB2447F37DCE3257762EB7AAA6501",
+      "patch": "jb-patch-2.1.328.bin"
+    }
+  ]
+}

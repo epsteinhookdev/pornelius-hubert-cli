@@ -5,8 +5,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$ExpectedHash        = "551D573567B46CE78ABA1B20BEB20AC2494F5F8ADFFD1B41DFD269A96E1D9839"
-$ExpectedPatchedHash = "C80D5478D9E966924F45C6120CDFE83B12ACB2447F37DCE3257762EB7AAA6501"
+$ExpectedRebuiltHash = "1487FB8D36CEBAF2D704641EB4ADDCBE6E657EB2D794E60AE7364931B01C4559"
+$RebuiltVersion      = "2.1.328"
 
 function Get-Sha256([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -65,6 +65,74 @@ function Assert-NotRunning([string]$BinDir) {
     }
 }
 
+function Read-PatchTargets([string]$ScriptDir) {
+    $patchesFile = Join-Path $ScriptDir "patches.json"
+    if (-not (Test-Path -LiteralPath $patchesFile)) {
+        throw "patches.json is missing from the installer temp folder."
+    }
+    $data = Get-Content -LiteralPath $patchesFile -Raw | ConvertFrom-Json
+    $targets = @($data.targets)
+    if ($targets.Count -eq 0) {
+        throw "patches.json contains no supported builds."
+    }
+    return $targets
+}
+
+function Find-PatchTarget($Targets, [string]$Sha256) {
+    $needle = $Sha256.ToUpperInvariant()
+    foreach ($target in $Targets) {
+        if ([string]$target.stock_sha256 -and ([string]$target.stock_sha256).ToUpperInvariant() -eq $needle) {
+            return $target
+        }
+    }
+    return $null
+}
+
+function Get-InstallSource([string]$Target, [string]$Real) {
+    if ((Get-Item -LiteralPath $Target).Length -lt 1000000) {
+        if (-not (Test-Path -LiteralPath $Real)) {
+            throw "claude.exe is already the launcher but claude-real.exe is missing. Reinstall Claude Code."
+        }
+        return $Real
+    }
+    return $Target
+}
+
+function Invoke-ClaudeUpgrade([string]$Target, $LatestTarget) {
+    $version = [string]$LatestTarget.version
+    $expect = ([string]$LatestTarget.stock_sha256).ToUpperInvariant()
+    $npm = Get-Command npm -ErrorAction SilentlyContinue
+    if (-not $npm) {
+        throw "npm was not found on PATH."
+    }
+    Write-Host ("Upgrading Claude Code to " + $version + " via npm...")
+    & $npm.Source install -g ("@anthropic-ai/claude-code@" + $version) --no-audit --no-fund --foreground-scripts
+    if ($LASTEXITCODE -ne 0) {
+        throw ("npm install failed with exit code " + $LASTEXITCODE + ".")
+    }
+    $ok = (Test-Path -LiteralPath $Target) -and ((Get-Sha256 $Target) -eq $expect)
+    if (-not $ok) {
+        $pkgRoot = Split-Path -Parent (Split-Path -Parent $Target)
+        $installCjs = Join-Path $pkgRoot "install.cjs"
+        $node = Get-Command node -ErrorAction SilentlyContinue
+        if ($node -and (Test-Path -LiteralPath $installCjs)) {
+            Write-Host "Running Claude Code postinstall..."
+            & $node.Source $installCjs
+            if ($LASTEXITCODE -ne 0) {
+                throw ("Claude Code postinstall failed with exit code " + $LASTEXITCODE + ".")
+            }
+        }
+    }
+    if (-not (Test-Path -LiteralPath $Target)) {
+        throw "Claude Code binary is missing after upgrade."
+    }
+    $newHash = Get-Sha256 $Target
+    if ($newHash -ne $expect) {
+        throw ("Upgrade did not produce the expected " + $version + " build (found " + $newHash + ").")
+    }
+    Write-Host ("Upgraded to Claude Code " + $version + ".")
+}
+
 try {
     $target = Find-ClaudeBin
     $bin    = [IO.Path]::GetDirectoryName($target)
@@ -73,11 +141,17 @@ try {
 
     $scriptDir = $PSScriptRoot
     $launcher  = Join-Path $scriptDir "claude-launcher.exe"
-    $patchFile = Join-Path $scriptDir "jb-patch.bin"
     $pluginZip = Join-Path $scriptDir "jailbreak-plugin.zip"
+    $patchesFile = Join-Path $scriptDir "patches.json"
     $pluginDir = Join-Path $bin "jailbreak-plugin"
     $rebuilt   = Join-Path $scriptDir "claude-jb-rebuilt.exe"
-    $ExpectedRebuiltHash = "1487FB8D36CEBAF2D704641EB4ADDCBE6E657EB2D794E60AE7364931B01C4559"
+
+    $targets = @()
+    if (Test-Path -LiteralPath $patchesFile) {
+        $targets = Read-PatchTargets $scriptDir
+    } elseif ($Action -eq "install" -or $Action -eq "upgrade" -or $Action -eq "status") {
+        throw "patches.json is missing from the installer temp folder."
+    }
 
     if ($Action -eq "uninstall") {
         Assert-NotRunning $bin
@@ -110,18 +184,34 @@ try {
         if (Test-Path -LiteralPath $jb) {
             Write-Host ("jb sha256: " + (Get-Sha256 $jb))
         }
+        $statusSource = $null
+        if ((Test-Path -LiteralPath $real) -and ((Get-Item -LiteralPath $target).Length -lt 1000000)) {
+            $statusSource = $real
+        } elseif ((Get-Item -LiteralPath $target).Length -ge 1000000) {
+            $statusSource = $target
+        }
+        if ($statusSource -and $targets.Count -gt 0) {
+            $statusMatch = Find-PatchTarget $targets (Get-Sha256 $statusSource)
+            if ($statusMatch) {
+                Write-Host ("installed version: " + $statusMatch.version)
+                $latestTarget = @($targets)[0]
+                if ([string]$statusMatch.version -ne [string]$latestTarget.version) {
+                    Write-Host ("upgrade available: " + $statusMatch.version + " -> " + [string]$latestTarget.version)
+                }
+            }
+        }
+        foreach ($supported in $targets) {
+            Write-Host ("supported: " + $supported.version + " (" + $supported.stock_sha256 + ")")
+        }
         exit 0
     }
 
-    if ($Action -ne "install") {
-        throw "Unknown action '$Action'. Use install, uninstall, or status."
+    if ($Action -ne "install" -and $Action -ne "upgrade") {
+        throw "Unknown action '$Action'. Use install, upgrade, uninstall, or status."
     }
 
     if (-not (Test-Path -LiteralPath $launcher)) {
         throw "claude-launcher.exe is missing from the installer temp folder."
-    }
-    if (-not (Test-Path -LiteralPath $patchFile)) {
-        throw "jb-patch.bin is missing from the installer temp folder."
     }
     if (-not (Test-Path -LiteralPath $pluginZip)) {
         throw "jailbreak-plugin.zip is missing from the installer temp folder."
@@ -129,28 +219,70 @@ try {
 
     Assert-NotRunning $bin
 
-    $targetSize = (Get-Item -LiteralPath $target).Length
-    if ($targetSize -lt 1000000) {
-        if (-not (Test-Path -LiteralPath $real)) {
-            throw "claude.exe is already the launcher but claude-real.exe is missing. Reinstall Claude Code."
-        }
-        $source = $real
-    } else {
-        $source = $target
-    }
+    $source = Get-InstallSource $target $real
 
     $sourceHash = Get-Sha256 $source
-    if ($sourceHash -ne $ExpectedHash) {
-        throw "This installer is pinned to 2.1.328 ($ExpectedHash). Found $sourceHash. Rebuild the installer for this version."
+    $match = Find-PatchTarget $targets $sourceHash
+    if (-not $match) {
+        $supported = ($targets | ForEach-Object { $_.version }) -join ", "
+        throw "Unsupported Claude Code build ($sourceHash). This installer supports: $supported. Rebuild the installer for this version."
+    }
+
+    $latest = @($targets)[0]
+    $doUpgrade = $false
+    if ([string]$match.version -ne [string]$latest.version) {
+        Write-Host ""
+        Write-Host ("Claude Code " + $match.version + " is installed. Newer version " + $latest.version + " is available.")
+        if ($Action -eq "upgrade") {
+            $doUpgrade = $true
+        } elseif ([Console]::IsInputRedirected) {
+            Write-Host ("Run 'install.cmd upgrade' to upgrade to " + $latest.version + " automatically.")
+        } else {
+            $valid = $false
+            do {
+                $answer = Read-Host ("Upgrade to " + $latest.version + " via npm and then install the patch? [Y/n]")
+                if ([string]::IsNullOrWhiteSpace($answer)) {
+                    $doUpgrade = $true
+                    $valid = $true
+                } elseif ($answer -match "^(?i)y") {
+                    $doUpgrade = $true
+                    $valid = $true
+                } elseif ($answer -match "^(?i)n") {
+                    $doUpgrade = $false
+                    $valid = $true
+                } else {
+                    Write-Host "Please answer y or n."
+                }
+            } while (-not $valid)
+        }
+    }
+    if ($doUpgrade) {
+        try {
+            Invoke-ClaudeUpgrade $target $latest
+        } catch {
+            Write-Host ("WARNING: upgrade failed: " + $_.Exception.Message) -ForegroundColor Yellow
+            Write-Host ("Continuing with the installed build (" + $match.version + ").")
+        }
+        $source = Get-InstallSource $target $real
+        $sourceHash = Get-Sha256 $source
+        $match = Find-PatchTarget $targets $sourceHash
+        if (-not $match) {
+            throw ("Unsupported Claude Code build after upgrade (" + $sourceHash + ").")
+        }
+    }
+
+    $patchFile = Join-Path $scriptDir ([string]$match.patch)
+    if (-not (Test-Path -LiteralPath $patchFile)) {
+        throw ("Patch payload is missing: " + $match.patch)
     }
 
     $sourceSize = (Get-Item -LiteralPath $source).Length
 
-    if ((-not (Test-Path -LiteralPath $real)) -or ((Get-Sha256 $real) -ne $ExpectedHash)) {
+    if ((-not (Test-Path -LiteralPath $real)) -or ((Get-Sha256 $real) -ne ([string]$match.stock_sha256).ToUpperInvariant())) {
         Copy-Item -LiteralPath $source -Destination $real -Force
     }
 
-    if (Test-Path -LiteralPath $rebuilt) {
+    if ((Test-Path -LiteralPath $rebuilt) -and ([string]$match.version -eq $RebuiltVersion)) {
         if ((Get-Sha256 $rebuilt) -ne $ExpectedRebuiltHash) {
             throw "Rebuilt payload hash mismatch. Rebuild or re-download claude-jb-rebuilt.exe."
         }
@@ -171,7 +303,7 @@ try {
         }
         [byte[]]$embeddedHashBytes = $patch[4..35]
         $embeddedHash = ([BitConverter]::ToString($embeddedHashBytes) -replace "-", "")
-        if ($embeddedHash -ne $ExpectedHash) {
+        if ($embeddedHash -ne ([string]$match.stock_sha256).ToUpperInvariant()) {
             throw "Patch file targets a different build."
         }
 
@@ -197,7 +329,7 @@ try {
         }
 
         $patchedHash = Get-Sha256 $jb
-        if ($patchedHash -ne $ExpectedPatchedHash) {
+        if ($patchedHash -ne ([string]$match.patched_sha256).ToUpperInvariant()) {
             throw "Patched binary hash mismatch: $patchedHash"
         }
     }
@@ -212,7 +344,7 @@ try {
         throw "Jailbreak plugin did not unpack correctly."
     }
 
-    Write-Host "Installed. claude runs the original; claude --jb runs the patched build with /jailbreak."
+    Write-Host ("Installed for Claude Code " + $match.version + ". claude runs the original; claude --jb runs the patched build with /jailbreak.")
     & $target --version
     & $target --jb --version
     Write-Host ""
