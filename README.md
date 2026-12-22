@@ -1,7 +1,7 @@
 ﻿# Pornelius Hubert CLI
 
 Pornelius Hubert CLI is a small installer that patches a local
-**Claude Code 2.1.355, 2.1.354, 2.1.353, or 2.1.328** install so that:
+**Claude Code 2.1.354, 2.1.353, or 2.1.328** install so that:
 
 - `claude` keeps behaving exactly as before (byte-identical original).
 - `claude --jb` runs a patched copy with the refusal/safeguard notices replaced,
@@ -9,7 +9,7 @@ Pornelius Hubert CLI is a small installer that patches a local
 
 No Claude Code binary is redistributed: the installer patches the copy already
 on your machine. If an older supported version is installed, both installers
-offer to upgrade it to 2.1.355 via npm first (the cmd installer asks `[Y/n]`;
+offer to upgrade it to 2.1.354 via npm first (the cmd installer asks `[Y/n]`;
 the GUI asks before installing). No upgrade happens unless you accept it.
 
 > Read `DISCLAIMER.md` before using this.
@@ -17,7 +17,7 @@ the GUI asks before installing). No upgrade happens unless you accept it.
 ## Requirements
 
 - Windows 10 or 11
-- Claude Code **2.1.355**, **2.1.354**, **2.1.353**, or **2.1.328** installed with npm (so that
+- Claude Code **2.1.354**, **2.1.353**, or **2.1.328** installed with npm (so that
   `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe` exists)
 - A terminal (PowerShell or cmd)
 
@@ -26,7 +26,6 @@ refuses anything else, so it cannot corrupt a different version.
 
 | Version | Stock SHA-256 |
 |---|---|
-| 2.1.355 | `C00FD28083C4F6156959EAB0E4FA419BD8D4A66604368FDEC09AAD74E8C653E0` |
 | 2.1.354 | `93ABCC68FAC0D2AE8FD38AD83A4E87318B899E441FAF9AB1403632F380BD874F` |
 | 2.1.353 | `133E0A0BCD1DA2CE0184474E050D8976E76B8697E499B46B537ADB4AF905C9DB` |
 | 2.1.328 | `551D573567B46CE78ABA1B20BEB20AC2494F5F8ADFFD1B41DFD269A96E1D9839` |
@@ -130,16 +129,16 @@ a workspace on OpenCode Go. Trigger it immediately instead of waiting for cron:
 ```powershell
 gh workflow run auto-update.yml
 # or force a specific version:
-gh workflow run auto-update.yml -f version=2.1.355
+gh workflow run auto-update.yml -f version=2.1.354
 ```
 
 Local equivalents:
 
 ```powershell
 python scripts/auto-update.py check
-python scripts/auto-update.py prepare --version 2.1.355
-python scripts/auto-update.py finalize --version 2.1.355
-python scripts/auto-update.py verify --version 2.1.355
+python scripts/auto-update.py prepare --version 2.1.354
+python scripts/auto-update.py finalize --version 2.1.354
+python scripts/auto-update.py verify --version 2.1.354
 ```
 
 ## Build from source
@@ -192,7 +191,6 @@ build/
   make-patch-bin.py          builds jb-patch-<version>.bin from a manifest
   patches.json               supported versions and hashes
   patch-definitions.json     notice originals/replacements used by the updater
-  jb-patch-2.1.355.bin       patch records for 2.1.355
   jb-patch-2.1.354.bin       patch records for 2.1.354
   jb-patch-2.1.353.bin       patch records for 2.1.353
   jb-patch-2.1.328.bin       patch records for 2.1.328

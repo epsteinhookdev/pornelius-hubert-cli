@@ -4,9 +4,9 @@
 The Claude Code executable is a Bun standalone binary: the JavaScript modules
 are stored as source near the end of the file, but the executed copy lives in
 Bun's bytecode constant pool earlier in the file.  Replacing text in the source
-alone does not change behaviour (verified on 2.1.328, 2.1.353, 2.1.354, and
-2.1.355).  This script patches the bytecode constant pool, and optionally the
-source copy for consistency.
+alone does not change behaviour (verified on 2.1.328, 2.1.353, and 2.1.354).
+This script patches the bytecode constant pool, and optionally the source copy
+for consistency.
 
 Every replacement must occupy exactly the same number of bytes as the original
 string.  Replacements that are too long are cut at a word boundary; short ones
