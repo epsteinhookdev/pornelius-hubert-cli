@@ -26,7 +26,7 @@ from pathlib import Path
 LAUNCHER_SHA = "0150F5C6B0071C2275E2E8EA8409141FC63B44647AE611882F12AF7AEA2A59FC"
 
 PATCH_MAGIC = b"JB01"
-TARGET_VERSION = "2.1.353"
+TARGET_VERSION = "2.1.354"
 
 
 # ---------------------------------------------------------------- resources
@@ -418,7 +418,7 @@ def run_gui() -> None:
 
     sub = ctk.CTkLabel(
         app,
-        text="Patches your local Claude Code 2.1.328 / 2.1.353 install. Optional upgrade via npm.",
+        text="Patches your local Claude Code 2.1.328 / 2.1.353 / 2.1.354 install. Optional upgrade via npm.",
         font=ctk.CTkFont(size=13),
         text_color="#9aa0aa",
     )
