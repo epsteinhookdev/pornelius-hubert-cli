@@ -53,7 +53,10 @@ jobs:
           echo "created $pr"
           author=$(gh pr view "$pr" --json author --jq '.author.login')
           echo "author: $author"
-          test "$author" = "github-actions[bot]"
+          case "$author" in
+            "github-actions[bot]"|"app/github-actions") ;;
+            *) echo "unexpected PR author: $author"; exit 1 ;;
+          esac
           git checkout main
           gh pr close "$pr" --delete-branch
 
