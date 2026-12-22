@@ -114,8 +114,9 @@ dispatch). When `@anthropic-ai/claude-code` publishes a newer version, it:
    update definitions/docs, and fix failures.
 4. Rebuilds `install.cmd` and `install.cmd` assets, runs hash/patch verification and
    the GUI sandbox test.
-5. Commits to `auto-update/claude-code-<version>` and opens a PR (or updates the
-   existing PR for that version).
+5. Commits to `auto-update-pr/claude-code-<version>`, opens a PR into the rolling
+   `auto-update` branch and merges it immediately, then opens a PR into `main`
+   that stays open for manual merge (or updates the existing PR for that version).
 
 The workflow needs one repository secret:
 

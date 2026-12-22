@@ -10,6 +10,10 @@ on:
         description: "Claude Code version to update to (blank = latest on npm)"
         required: false
         default: ""
+      smoke_test:
+        description: "Create and close a throwaway PR to verify Actions PR permissions"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -20,7 +24,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  smoke-pr:
+    if: github.event_name == 'workflow_dispatch' && inputs.smoke_test == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create and close throwaway PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="auto-update-pr/smoke-test-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          mkdir -p .github
+          echo "$GITHUB_RUN_ID" > .github/.smoke-test
+          git add .github/.smoke-test
+          git commit -m "Smoke test GitHub Actions PR permissions"
+          git push origin "$branch"
+          pr=$(gh pr create --base main --head "$branch" \
+            --title "Smoke test: GitHub Actions PR permissions" \
+            --body "Throwaway PR for workflow run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          echo "created $pr"
+          author=$(gh pr view "$pr" --json author --jq '.author.login')
+          echo "author: $author"
+          test "$author" = "github-actions[bot]"
+          git checkout main
+          gh pr close "$pr" --delete-branch
+
+      - name: Clean up smoke-test PR and branch
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch="auto-update-pr/smoke-test-${GITHUB_RUN_ID}"
+          num=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number' || true)
+          if [ -n "$num" ]; then
+            gh pr close "$num" || true
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            git push origin --delete "$branch" || true
+          fi
+
   update:
+    if: github.event_name != 'workflow_dispatch' || inputs.smoke_test != true
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -41,15 +94,35 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: python scripts/auto-update.py check
 
-      - name: Install OpenCode CLI
+      - name: Check for an existing update PR
+        id: existing
         if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ steps.check.outputs.new_version }}
+        run: |
+          $branch = "auto-update-pr/claude-code-$env:TARGET_VERSION"
+          $number = gh pr list --head $branch --base auto-update --state open --json number --jq '.[0].number'
+          if (-not $number) {
+            $number = gh pr list --head $branch --base main --state open --json number --jq '.[0].number'
+          }
+          if ($number) {
+            Write-Host "Open PR #$number already tracks $branch; skipping update."
+            "skip=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "skip=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Install OpenCode CLI
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         shell: pwsh
         run: |
           npm install -g @opencode/cli@latest
           opencode --version
 
       - name: Prepare candidate patch
-        if: steps.check.outputs.needs_update == 'true'
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         continue-on-error: true
         shell: pwsh
         env:
@@ -57,7 +130,7 @@ jobs:
         run: python scripts/auto-update.py prepare --version "$env:TARGET_VERSION"
 
       - name: Run OpenCode Go updater agent
-        if: steps.check.outputs.needs_update == 'true'
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         shell: pwsh
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -79,14 +152,14 @@ jobs:
           if ($rc -ne 0) { exit $rc }
 
       - name: Finalize artifacts
-        if: steps.check.outputs.needs_update == 'true'
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         shell: pwsh
         env:
           TARGET_VERSION: ${{ steps.check.outputs.new_version }}
         run: python scripts/auto-update.py finalize --version "$env:TARGET_VERSION"
 
       - name: Verify update
-        if: steps.check.outputs.needs_update == 'true'
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         shell: pwsh
         env:
           TARGET_VERSION: ${{ steps.check.outputs.new_version }}
@@ -95,8 +168,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python gui-installer/test_sandbox.py "analysis/claude-code-$env:TARGET_VERSION/build/claude-real.exe"
 
-      - name: Open pull request
-        if: steps.check.outputs.needs_update == 'true'
+      - name: Open pull requests
+        if: steps.check.outputs.needs_update == 'true' && steps.existing.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,7 +177,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          $branch = "auto-update/claude-code-$env:TARGET_VERSION"
+          $branch = "auto-update-pr/claude-code-$env:TARGET_VERSION"
           git checkout -B $branch
           git add -A
           git diff --cached --quiet
@@ -115,11 +188,6 @@ jobs:
           $title = "Auto-update Claude Code to $env:TARGET_VERSION"
           git commit -m $title
           git push --force origin $branch
-          $existing = gh pr list --head $branch --json number --jq '.[0].number'
-          if ($existing) {
-            Write-Host "Updated existing PR #$existing"
-            exit 0
-          }
           $body = @"
           Automated update to Claude Code $env:TARGET_VERSION.
 
@@ -127,6 +195,30 @@ jobs:
           - Verified stock and patched hashes, equal-length patch application, and installer sandbox tests.
           - Workflow run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
           "@
+
+          # Rolling auto-update branch: open a PR and merge it immediately.
+          $staging = gh pr list --head $branch --base auto-update --state open --json number --jq '.[0].number'
+          if (-not $staging) {
+            $merged = gh pr list --head $branch --base auto-update --state merged --json number --jq '.[0].number'
+            if ($merged) {
+              Write-Host "PR #$merged was already merged into auto-update"
+            } else {
+              $staging = gh pr create --base auto-update --head $branch --title $title --body $body
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          if ($staging) {
+            gh pr merge $staging --merge
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host "Merged PR $staging into auto-update"
+          }
+
+          # PR to main stays open for manual review and merge.
+          $existing = gh pr list --head $branch --base main --state open --json number --jq '.[0].number'
+          if ($existing) {
+            Write-Host "Updated existing PR #$existing"
+            exit 0
+          }
           gh pr create --base main --head $branch --title $title --body $body
 
       - name: Upload updater diagnostics
