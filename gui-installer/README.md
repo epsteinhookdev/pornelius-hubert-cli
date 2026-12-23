@@ -1,6 +1,6 @@
 # PorneliusHubertCLI.exe
 
-Single-file Windows installer for the patched Claude Code 2.1.355 / 2.1.354 / 2.1.353 / 2.1.328,
+Single-file Windows installer for the patched Claude Code 2.1.357 / 2.1.355 / 2.1.354 / 2.1.353 / 2.1.328,
 built with PyInstaller (packed Python) + CustomTkinter.
 
 ## Run
@@ -12,7 +12,7 @@ Double-click `dist\PorneliusHubertCLI.exe`.
 - **Refresh** - re-reads the install state.
 
 No downloads except an optional npm upgrade. If an older supported build is
-installed, the status line shows the newer 2.1.355 available, the Install button
+installed, the status line shows the newer 2.1.357 available, the Install button
 becomes **Upgrade + install patch**, and clicking it asks whether to upgrade via
 npm before patching. Choosing No patches the installed build without upgrading.
 The stock binary is used as the source; the patch is applied to a copy.
@@ -27,7 +27,7 @@ PorneliusHubertCLI.exe --cli uninstall
 ```
 
 `--cli upgrade` (or `--cli install --upgrade`) upgrades an older supported build
-to 2.1.355 via npm before patching. Plain `--cli install` patches the installed
+to 2.1.357 via npm before patching. Plain `--cli install` patches the installed
 build without upgrading.
 
 A windowed build has no inherited console, so redirect to see output:
@@ -58,6 +58,7 @@ to a file by the hook-size limit.
 
   | Version | Stock | Patched |
   |---|---|---|
+  | 2.1.357 | `3BE5AD1B...` | `A8752B24...` |
   | 2.1.355 | `C00FD280...` | `EBE0B765...` |
   | 2.1.354 | `93ABCC68...` | `EB2D0DAA...` |
   | 2.1.353 | `133E0A0B...` | `0911ACB6...` |
@@ -82,6 +83,7 @@ Assets come from `..\build\`:
 |---|---|
 | `assets/launcher.exe` | `..\build\claude.exe` |
 | `assets/patches.json` | `..\build\patches.json` |
+| `assets/jb-patch-2.1.357.bin` | `..\build\jb-patch-2.1.357.bin` |
 | `assets/jb-patch-2.1.355.bin` | `..\build\jb-patch-2.1.355.bin` |
 | `assets/jb-patch-2.1.354.bin` | `..\build\jb-patch-2.1.354.bin` |
 | `assets/jb-patch-2.1.353.bin` | `..\build\jb-patch-2.1.353.bin` |

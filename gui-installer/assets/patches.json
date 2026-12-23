@@ -1,6 +1,13 @@
 {
   "targets": [
     {
+      "version": "2.1.357",
+      "size": 328507040,
+      "stock_sha256": "3BE5AD1BD64CB4DA4E88828513D7A91D4E0C554571B70251A68FCA162154CE18",
+      "patched_sha256": "A8752B2492B1A9CEFD43978BCF07EF08ACC23907814C85F2D7DFB5446BDBB241",
+      "patch": "jb-patch-2.1.357.bin"
+    },
+    {
       "version": "2.1.355",
       "size": 328425120,
       "stock_sha256": "C00FD28083C4F6156959EAB0E4FA419BD8D4A66604368FDEC09AAD74E8C653E0",
