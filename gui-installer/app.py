@@ -418,7 +418,7 @@ def run_gui() -> None:
 
     sub = ctk.CTkLabel(
         app,
-        text="Patches your local Claude Code 2.1.328 / 2.1.353 / 2.1.354 / 2.1.355 / 2.1.358 install. Optional upgrade via npm.",
+        text="Patches your local Claude Code 2.1.328 / 2.1.353 / 2.1.354 / 2.1.355 / 2.1.356 / 2.1.358 install. Optional upgrade via npm.",
         font=ctk.CTkFont(size=13),
         text_color="#9aa0aa",
     )
