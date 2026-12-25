@@ -1,7 +1,7 @@
 ﻿# Pornelius Hubert CLI
 
 Pornelius Hubert CLI is a small installer that patches a local
-**Claude Code 2.1.357, 2.1.355, 2.1.354, 2.1.353, or 2.1.328** install so that:
+**Claude Code 2.1.357, 2.1.356, 2.1.355, 2.1.354, 2.1.353, or 2.1.328** install so that:
 
 - `claude` keeps behaving exactly as before (byte-identical original).
 - `claude --jb` runs a patched copy with the refusal/safeguard notices replaced,
@@ -17,7 +17,7 @@ the GUI asks before installing). No upgrade happens unless you accept it.
 ## Requirements
 
 - Windows 10 or 11
-- Claude Code **2.1.357**, **2.1.355**, **2.1.354**, **2.1.353**, or **2.1.328** installed with npm (so that
+- Claude Code **2.1.357**, **2.1.356**, **2.1.355**, **2.1.354**, **2.1.353**, or **2.1.328** installed with npm (so that
   `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe` exists)
 - A terminal (PowerShell or cmd)
 
@@ -27,6 +27,7 @@ refuses anything else, so it cannot corrupt a different version.
 | Version | Stock SHA-256 |
 |---|---|
 | 2.1.357 | `3BE5AD1BD64CB4DA4E88828513D7A91D4E0C554571B70251A68FCA162154CE18` |
+| 2.1.356 | `3B0D13887FD48ACDA609DA307745B241E334B613016AC55EB976F87202E48BD5` |
 | 2.1.355 | `C00FD28083C4F6156959EAB0E4FA419BD8D4A66604368FDEC09AAD74E8C653E0` |
 | 2.1.354 | `93ABCC68FAC0D2AE8FD38AD83A4E87318B899E441FAF9AB1403632F380BD874F` |
 | 2.1.353 | `133E0A0BCD1DA2CE0184474E050D8976E76B8697E499B46B537ADB4AF905C9DB` |
@@ -195,6 +196,7 @@ build/
   patches.json               supported versions and hashes
   patch-definitions.json     notice originals/replacements used by the updater
   jb-patch-2.1.357.bin       patch records for 2.1.357
+  jb-patch-2.1.356.bin       patch records for 2.1.356
   jb-patch-2.1.355.bin       patch records for 2.1.355
   jb-patch-2.1.354.bin       patch records for 2.1.354
   jb-patch-2.1.353.bin       patch records for 2.1.353

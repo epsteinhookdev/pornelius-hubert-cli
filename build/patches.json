@@ -8,6 +8,13 @@
       "patch": "jb-patch-2.1.357.bin"
     },
     {
+      "version": "2.1.356",
+      "size": 328457888,
+      "stock_sha256": "3B0D13887FD48ACDA609DA307745B241E334B613016AC55EB976F87202E48BD5",
+      "patched_sha256": "56CA2BCE29DF711CD01141BBF528C8F78B40B3CD1968AA0E2D15E6C4EE3980BC",
+      "patch": "jb-patch-2.1.356.bin"
+    },
+    {
       "version": "2.1.355",
       "size": 328425120,
       "stock_sha256": "C00FD28083C4F6156959EAB0E4FA419BD8D4A66604368FDEC09AAD74E8C653E0",

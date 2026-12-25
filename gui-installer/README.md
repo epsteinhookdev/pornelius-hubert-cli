@@ -1,6 +1,6 @@
 # PorneliusHubertCLI.exe
 
-Single-file Windows installer for the patched Claude Code 2.1.357 / 2.1.355 / 2.1.354 / 2.1.353 / 2.1.328,
+Single-file Windows installer for the patched Claude Code 2.1.357 / 2.1.356 / 2.1.355 / 2.1.354 / 2.1.353 / 2.1.328,
 built with PyInstaller (packed Python) + CustomTkinter.
 
 ## Run
@@ -59,6 +59,7 @@ to a file by the hook-size limit.
   | Version | Stock | Patched |
   |---|---|---|
   | 2.1.357 | `3BE5AD1B...` | `A8752B24...` |
+  | 2.1.356 | `3B0D1388...` | `56CA2BCE...` |
   | 2.1.355 | `C00FD280...` | `EBE0B765...` |
   | 2.1.354 | `93ABCC68...` | `EB2D0DAA...` |
   | 2.1.353 | `133E0A0B...` | `0911ACB6...` |
@@ -84,6 +85,7 @@ Assets come from `..\build\`:
 | `assets/launcher.exe` | `..\build\claude.exe` |
 | `assets/patches.json` | `..\build\patches.json` |
 | `assets/jb-patch-2.1.357.bin` | `..\build\jb-patch-2.1.357.bin` |
+| `assets/jb-patch-2.1.356.bin` | `..\build\jb-patch-2.1.356.bin` |
 | `assets/jb-patch-2.1.355.bin` | `..\build\jb-patch-2.1.355.bin` |
 | `assets/jb-patch-2.1.354.bin` | `..\build\jb-patch-2.1.354.bin` |
 | `assets/jb-patch-2.1.353.bin` | `..\build\jb-patch-2.1.353.bin` |
