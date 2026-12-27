@@ -48,8 +48,9 @@ PorneliusHubertCLI.exe --cli status > status.txt 2>&1
 `claude` runs the original; `claude --jb` runs the patched build.
 
 The launcher appends the jailbreak prompt as a real system prompt
-(`--append-system-prompt-file`), so it is injected inline instead of being spilled
-to a file by the hook-size limit.
+(`--append-system-prompt-file` and `--append-subagent-system-prompt-file`), so it
+is injected inline for the main session and Task/Agent subagents instead of being
+spilled to a file by the hook-size limit.
 
 ## Safety
 

@@ -91,6 +91,11 @@ internal static class Program
                 {
                     passthrough.Add("--append-system-prompt-file");
                     passthrough.Add(promptFile);
+                    // Task/Agent subagents build a separate system prompt, so
+                    // the main append flag never reaches them.
+                    passthrough.Add("--append-subagent-system-prompt-file");
+                    passthrough.Add(promptFile);
+                    Environment.SetEnvironmentVariable("CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT", "1");
                 }
             }
         }
