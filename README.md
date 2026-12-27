@@ -96,7 +96,8 @@ the installed older build without upgrading.
 | `...\claude-code\bin\jailbreak-plugin\` | `/jailbreak` command + prompts |
 
 `claude` runs `claude-real.exe`. `claude --jb` runs `claude-jb.exe` with the
-plugin loaded and the prompt text appended as a system prompt.
+plugin loaded and the prompt text appended as a system prompt for both the main
+session and Task/Agent subagents.
 
 ## GUI installer
 
@@ -175,8 +176,8 @@ python -m PyInstaller --noconfirm --onefile --windowed --name ClaudeCodeJbPatche
   the matching `jb-patch-<version>.bin`. The first target in `patches.json` is
   the latest version; when an older supported build is found, the installer
   offers to upgrade it with `npm install -g @anthropic-ai/claude-code@<version>`.
-- `build/Launcher.cs` picks the payload and passes `--plugin-dir` and
-  `--append-system-prompt-file`.
+- `build/Launcher.cs` picks the payload and passes `--plugin-dir`,
+  `--append-system-prompt-file`, and `--append-subagent-system-prompt-file`.
 - The plugin's `UserPromptSubmit` hook handles the `/jailbreak` command and
   records the level in `%USERPROFILE%\.claude\jailbreak-level`.
 
