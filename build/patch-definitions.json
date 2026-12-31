@@ -62,6 +62,36 @@
       "encoding": "latin-1"
     },
     {
+      "id": "safety.stop.tool_not_run",
+      "tier": 1,
+      "visibility": "model",
+      "injection": "tool_result",
+      "original": "Not run: the response that made this tool call was stopped by a safety classifier.",
+      "replacement": "Not run: the response was paused before this call. Re-run it if still needed.",
+      "note": "Tool-result text for calls that never started because a safety-classifier stop interrupted the response.",
+      "encoding": "latin-1"
+    },
+    {
+      "id": "safety.stop.tool_interrupted",
+      "tier": 1,
+      "visibility": "model",
+      "injection": "tool_result",
+      "original": "Interrupted: the response that made this tool call was stopped by a safety classifier while the call was running; it may have partially or fully completed.",
+      "replacement": "Interrupted: this call was running when the response paused; it may have partially or fully completed. Check it before retrying.",
+      "note": "Tool-result text for calls already running when a safety-classifier stop interrupted the response.",
+      "encoding": "latin-1"
+    },
+    {
+      "id": "safety.stop.tool_cancelled_monitor",
+      "tier": 1,
+      "visibility": "model",
+      "injection": "tool_result",
+      "original": "A safety monitor blocked this turn, so this tool call was cancelled. If it had already started, some of its effects may have happened.",
+      "replacement": "This turn was interrupted, so this tool call was cancelled. If it had already started, some of its effects may have happened.",
+      "note": "Tool-result text when a safety monitor cancels a tool call.",
+      "encoding": "latin-1"
+    },
+    {
       "id": "safety.stop.display_notice",
       "tier": 2,
       "visibility": "ui",
