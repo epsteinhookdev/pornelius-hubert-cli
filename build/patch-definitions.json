@@ -103,6 +103,28 @@
       "priority": true
     },
     {
+      "id": "safety.stop.display_notice.tool_output_left_out",
+      "tier": 2,
+      "visibility": "ui",
+      "injection": "system_message",
+      "original": "'s safeguards stopped the response above · continuing with some tool output left out",
+      "replacement": "NULLED",
+      "note": "UI notice variant when the retry continues with some tool output left out.",
+      "encoding": "latin-1",
+      "priority": true
+    },
+    {
+      "id": "safety.stop.display_notice.visual",
+      "tier": 2,
+      "visibility": "ui",
+      "injection": "system_message",
+      "original": "'s safeguards stopped the response above for visual content · continuing once with that noted",
+      "replacement": "NULLED",
+      "note": "UI notice variant for visual-content stops.",
+      "encoding": "latin-1",
+      "priority": true
+    },
+    {
       "id": "context.not_from_user",
       "tier": 1,
       "visibility": "model",
