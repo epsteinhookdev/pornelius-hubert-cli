@@ -13,6 +13,7 @@ internal static class Program
 
         bool patched = false;
         bool compat1328 = false;
+        bool tempWorkspace = false;
         var passthrough = new List<string>(args.Length);
         foreach (string arg in args)
         {
@@ -23,8 +24,23 @@ internal static class Program
                 patched = true;
                 compat1328 = true;
             }
+            else if (string.Equals(arg, "--temp", StringComparison.Ordinal))
+                tempWorkspace = true;
             else
                 passthrough.Add(arg);
+        }
+
+        // Keep -p/--print stdout clean. Everywhere else, stdout gives a
+        // clean one-line banner without PowerShell's stderr formatting.
+        bool printMode = false;
+        foreach (string a in passthrough)
+        {
+            if (a == "-p" || a == "--print" || a == "--output-format" ||
+                a == "--json" || a == "--input-format")
+            {
+                printMode = true;
+                break;
+            }
         }
 
         string target = Path.Combine(
@@ -38,19 +54,6 @@ internal static class Program
 
         if (patched)
         {
-            // Keep -p/--print stdout clean. Everywhere else, stdout gives a
-            // clean one-line banner without PowerShell's stderr formatting.
-            bool printMode = false;
-            foreach (string a in passthrough)
-            {
-                if (a == "-p" || a == "--print" || a == "--output-format" ||
-                    a == "--json" || a == "--input-format")
-                {
-                    printMode = true;
-                    break;
-                }
-            }
-
             try
             {
                 Console.ForegroundColor = ConsoleColor.Red;
@@ -100,18 +103,151 @@ internal static class Program
             }
         }
 
+        string workDir = Environment.CurrentDirectory;
+        string cleanupDir = null;
+        if (tempWorkspace)
+        {
+            string created = CreateTempWorkspace();
+            if (created == null)
+                return 1;
+
+            workDir = created;
+            cleanupDir = created;
+
+            // Same rule as the banner: never pollute -p/--print stdout.
+            TextWriter pathOut = printMode ? Console.Error : Console.Out;
+            pathOut.WriteLine(created);
+            pathOut.Flush();
+        }
+
         var psi = new ProcessStartInfo
         {
             FileName = target,
             Arguments = JoinArguments(passthrough),
             UseShellExecute = false,
-            WorkingDirectory = Environment.CurrentDirectory
+            WorkingDirectory = workDir
         };
 
-        using (Process child = Process.Start(psi))
+        if (cleanupDir != null)
         {
-            child.WaitForExit();
-            return child.ExitCode;
+            // Ctrl+C / Ctrl+Break hit the launcher and the child. Keep the
+            // launcher alive so the workspace is removed after the child dies.
+            try
+            {
+                Console.CancelKeyPress += OnCancelKeyPress;
+            }
+            catch
+            {
+            }
+        }
+
+        try
+        {
+            using (Process child = Process.Start(psi))
+            {
+                child.WaitForExit();
+                return child.ExitCode;
+            }
+        }
+        finally
+        {
+            if (cleanupDir != null)
+                DeleteTempWorkspace(cleanupDir);
+        }
+    }
+
+    private static void OnCancelKeyPress(object sender, ConsoleCancelEventArgs e)
+    {
+        // Let the child decide what Ctrl+C means; cleanup runs in Main's finally.
+        e.Cancel = true;
+    }
+
+    private static string CreateTempWorkspace()
+    {
+        try
+        {
+            string root = Path.Combine(Path.GetTempPath(), "hubert");
+            Directory.CreateDirectory(root);
+
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                string nonce = Guid.NewGuid().ToString("N").Substring(0, 12);
+                string dir = Path.Combine(root, nonce);
+                if (Directory.Exists(dir) || File.Exists(dir))
+                    continue;
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("launcher: temp workspace failed: " + ex.Message);
+            return null;
+        }
+
+        Console.Error.WriteLine("launcher: temp workspace failed: no free nonce");
+        return null;
+    }
+
+    private static void DeleteTempWorkspace(string dir)
+    {
+        try
+        {
+            for (int attempt = 0; attempt < 15; attempt++)
+            {
+                if (!Directory.Exists(dir))
+                    break;
+
+                try
+                {
+                    ClearReadOnly(dir);
+                    Directory.Delete(dir, true);
+                    break;
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+
+                // The child (or something it spawned) may still hold a handle
+                // for a beat after exit. Give it a moment before retrying.
+                System.Threading.Thread.Sleep(200);
+            }
+        }
+        catch
+        {
+            // Best effort; a leftover folder in %TEMP% is harmless.
+        }
+
+        try
+        {
+            string root = Path.Combine(Path.GetTempPath(), "hubert");
+            if (Directory.Exists(root) &&
+                Directory.GetFileSystemEntries(root).Length == 0)
+            {
+                Directory.Delete(root, false);
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static void ClearReadOnly(string dir)
+    {
+        try
+        {
+            foreach (string file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                FileAttributes attrs = File.GetAttributes(file);
+                if ((attrs & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(file, attrs & ~FileAttributes.ReadOnly);
+            }
+        }
+        catch
+        {
         }
     }
 

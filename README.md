@@ -55,7 +55,14 @@ and plugin embedded. It prints the two smoke-test versions when it finishes.
 ```powershell
 claude            # original build, no patches
 claude --jb       # patched build + /jailbreak
+claude --jb --temp  # run in a fresh %TEMP%\hubert\<nonce> folder (printed)
 ```
+
+`--temp` ignores the current directory: the launcher creates
+`%TEMP%\hubert\<random nonce>`, prints the path, and starts Claude there. The
+folder is deleted when Claude exits (`/quit`, Ctrl+C, or any process exit). It
+composes with `--jb`. Under `-p`/`--print` the path goes to stderr so stdout
+stays clean.
 
 Inside `claude --jb`, type `/jailbreak` to see or set the level:
 
