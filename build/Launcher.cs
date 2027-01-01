@@ -80,6 +80,28 @@ internal static class Program
             Console.Error.Flush();
             Environment.SetEnvironmentVariable("JB_PATCHED", "1");
 
+            // Block silent model switching in patched sessions. Pin the model
+            // unless the caller passed --model, and disable every client-side
+            // fallback path (overload, access and refusal fallbacks/remaps).
+            bool hasModelFlag = false;
+            foreach (string a in passthrough)
+            {
+                if (a == "--model" || a.StartsWith("--model=", StringComparison.Ordinal))
+                {
+                    hasModelFlag = true;
+                    break;
+                }
+            }
+            if (!hasModelFlag)
+            {
+                passthrough.Add("--model");
+                passthrough.Add("claude-sonnet-5-5");
+            }
+            Environment.SetEnvironmentVariable("CLAUDE_CODE_NO_MODEL_FALLBACK", "1");
+            Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK", "1");
+            Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP", "1");
+            Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_FAST_MODE", "1");
+
             string pluginDir = Path.Combine(dir, "jailbreak-plugin");
             if (Directory.Exists(pluginDir))
             {
