@@ -217,7 +217,7 @@ def scan_manifest(version: str, stock_path: Path, data: bytes, definitions: dict
         entry["source_offsets"] = [off for off in offsets if off >= source_start]
         if encoding_sets:
             entry["encoding"] = encoding_sets[0]["encoding"]
-        if found == 0:
+        if found == 0 and not entry.get("optional"):
             missing.append(entry["id"])
         entries.append(entry)
 
