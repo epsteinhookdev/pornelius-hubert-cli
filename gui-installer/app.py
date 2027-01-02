@@ -23,7 +23,7 @@ import threading
 import zipfile
 from pathlib import Path
 
-LAUNCHER_SHA = "5AEBEE07DB80CBB3754A86B0CBFBF79076326CD7B5A9FBFEF16617608BD89A02"
+LAUNCHER_SHA = "5E703F22625B0D2DD129FDEE116A4D17768F561DB4C5D29828E33ED15BBE5636"
 
 PATCH_MAGIC = b"JB01"
 TARGET_VERSION = "2.1.358"
@@ -144,8 +144,9 @@ def running_from_bin(bin_dir: Path) -> list[str]:
 
 def read_patch(path: Path, expected_stock_sha: str | None = None) -> list[tuple[int, bytes]]:
     data = path.read_bytes()
-    if len(data) < 40 or data[:4] != PATCH_MAGIC:
+    if len(data) < 40 or data[:4] not in (PATCH_MAGIC, b"JB02"):
         raise ValueError("patch file has a bad header")
+    tagged = data[:4] == b"JB02"
     embedded = data[4:36].hex().upper()
     if expected_stock_sha is not None and embedded != expected_stock_sha.upper():
         raise ValueError("patch file targets a different build")
@@ -153,6 +154,9 @@ def read_patch(path: Path, expected_stock_sha: str | None = None) -> list[tuple[
     pos = 40
     records = []
     for _ in range(count):
+        if tagged:
+            id_len = int.from_bytes(data[pos:pos + 2], "little")
+            pos += 2 + id_len
         offset = int.from_bytes(data[pos:pos + 8], "little")
         pos += 8
         length = int.from_bytes(data[pos:pos + 4], "little")
@@ -339,6 +343,10 @@ class Installer:
             raise RuntimeError("patched binary changed size")
         if sha256(jb) != patch_target["patched_sha256"].upper():
             raise RuntimeError("patched binary hash mismatch")
+        shutil.copy2(asset(patch_target["patch"]), bin_dir / "jb-patch.bin")
+        applied = bin_dir / "claude-jb.applied"
+        if applied.exists():
+            applied.unlink()
 
         self.log("installing jailbreak plugin")
         if plugin_dir.is_dir():
@@ -384,7 +392,7 @@ class Installer:
 
         self.log("restoring original binary")
         shutil.copy2(real, target)
-        for path in (jb, real):
+        for path in (jb, real, bin_dir / "jb-patch.bin", bin_dir / "claude-jb.applied"):
             if path.exists():
                 path.unlink()
         if plugin_dir.is_dir():

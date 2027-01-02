@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Build a JB01 binary patch file from a stock Claude Code binary and manifest.
+"""Build a JB02 binary patch file from a stock Claude Code binary and manifest.
 
 The record format is:
 
-    "JB01" | 32-byte stock SHA-256 | uint32 LE record count
-    repeated: uint64 LE file offset | uint32 LE length | equal-length bytes
+    "JB02" | 32-byte stock SHA-256 | uint32 LE record count
+    repeated: uint16 LE id length | id (UTF-8) | uint64 LE file offset | uint32 LE length | equal-length bytes
+
+Each record carries the id of the patch-definitions entry that produced it, so
+the launcher can rebuild claude-jb.exe with only the entries the user kept on.
+Readers also accept the older JB01 layout (no id per record).
 
 Records are written in ascending offset order. Apply them with the installer
 or the GUI app. Pass --apply-exe to also write the patched binary for testing.
@@ -44,9 +48,10 @@ def build(exe: Path, manifest_path: Path, out: Path, apply_exe: Path | None) -> 
 
     entries = sorted(manifest["entries"], key=lambda e: len(e["original"]), reverse=True)
     patched_ranges: list[tuple[int, int]] = []
-    records: list[tuple[int, bytes]] = []
+    records: list[tuple[int, str, bytes]] = []
 
     for entry in entries:
+        entry_id = str(entry["id"])
         original_text = entry["original"]
         replacement = entry["replacement"]
         for occurrence_set in entry["encodings"]:
@@ -61,14 +66,17 @@ def build(exe: Path, manifest_path: Path, out: Path, apply_exe: Path | None) -> 
                     continue
                 data[offset : offset + width] = fitted
                 patched_ranges.append((offset, offset + width))
-                records.append((offset, fitted))
+                records.append((offset, entry_id, fitted))
 
     records.sort(key=lambda item: item[0])
     stock_hash = hashlib.sha256(original).digest()
-    blob = bytearray(b"JB01")
+    blob = bytearray(b"JB02")
     blob += stock_hash
     blob += struct.pack("<I", len(records))
-    for offset, fitted in records:
+    for offset, entry_id, fitted in records:
+        id_bytes = entry_id.encode("utf-8")
+        blob += struct.pack("<H", len(id_bytes))
+        blob += id_bytes
         blob += struct.pack("<QI", offset, len(fitted))
         blob += fitted
     out.write_bytes(blob)
@@ -88,7 +96,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exe", required=True, help="stock Claude Code binary")
     ap.add_argument("--manifest", required=True, help="jb-patch.json for that build")
-    ap.add_argument("--out", required=True, help="output JB01 patch file")
+    ap.add_argument("--out", required=True, help="output JB02 patch file")
     ap.add_argument("--apply-exe", default=None, help="also write the patched binary here")
     args = ap.parse_args()
     return build(Path(args.exe), Path(args.manifest), Path(args.out), Path(args.apply_exe) if args.apply_exe else None)

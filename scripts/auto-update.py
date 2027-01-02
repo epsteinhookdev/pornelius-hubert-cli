@@ -247,30 +247,40 @@ def run_command(command: list[str], cwd: Path = REPO) -> str:
     return result.stdout
 
 
-def patch_bin_records(path: Path) -> tuple[bytes, list[tuple[int, bytes]]]:
+def patch_bin_records(path: Path) -> tuple[bytes, list[tuple[str, int, bytes]]]:
     data = path.read_bytes()
-    if len(data) < 40 or data[:4] != PATCH_MAGIC:
+    if len(data) < 40 or data[:4] not in (b"JB01", b"JB02"):
         fail(f"bad patch header: {path}")
+    tagged = data[:4] == b"JB02"
     stock_hash = data[4:36]
     count = struct.unpack_from("<I", data, 36)[0]
     pos = 40
     records = []
     for _ in range(count):
+        entry_id = ""
+        if tagged:
+            if pos + 2 > len(data):
+                fail(f"truncated patch records: {path}")
+            id_len = struct.unpack_from("<H", data, pos)[0]
+            pos += 2
+            entry_id = data[pos : pos + id_len].decode("utf-8")
+            pos += id_len
         if pos + 12 > len(data):
             fail(f"truncated patch records: {path}")
         offset, length = struct.unpack_from("<QI", data, pos)
         pos += 12
-        records.append((offset, data[pos : pos + length]))
+        records.append((entry_id, offset, data[pos : pos + length]))
         pos += length
     if pos != len(data):
         fail(f"trailing bytes in patch file: {path}")
     return stock_hash, records
 
 
-def apply_records(stock: Path, dest: Path, records: list[tuple[int, bytes]]) -> None:
+def apply_records(stock: Path, dest: Path, records: list[tuple]) -> None:
     shutil.copy2(stock, dest)
     with open(dest, "r+b") as f:
-        for offset, blob in records:
+        for record in records:
+            offset, blob = record[-2], record[-1]
             f.seek(offset)
             f.write(blob)
 

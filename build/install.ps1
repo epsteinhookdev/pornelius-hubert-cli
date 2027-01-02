@@ -166,6 +166,8 @@ try {
         Remove-Item -LiteralPath $jb -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $real -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $pluginDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $bin "jb-patch.bin") -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $bin "claude-jb.applied") -Force -ErrorAction SilentlyContinue
         Write-Host "Uninstalled. claude now runs the stock binary again."
         & $target --version
         exit 0
@@ -298,9 +300,11 @@ try {
         if ($patch.Length -lt 40) {
             throw "Patch file is too short."
         }
-        if ([Text.Encoding]::ASCII.GetString($patch, 0, 4) -ne "JB01") {
+        $magic = [Text.Encoding]::ASCII.GetString($patch, 0, 4)
+        if ($magic -ne "JB01" -and $magic -ne "JB02") {
             throw "Patch file has the wrong magic."
         }
+        $tagged = ($magic -eq "JB02")
         [byte[]]$embeddedHashBytes = $patch[4..35]
         $embeddedHash = ([BitConverter]::ToString($embeddedHashBytes) -replace "-", "")
         if ($embeddedHash -ne ([string]$match.stock_sha256).ToUpperInvariant()) {
@@ -312,6 +316,10 @@ try {
         $stream = [IO.File]::Open($jb, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
         try {
             for ($i = 0; $i -lt $recordCount; $i++) {
+                if ($tagged) {
+                    $idLen = [BitConverter]::ToUInt16($patch, $pos)
+                    $pos += 2 + $idLen
+                }
                 $offset = [BitConverter]::ToUInt64($patch, $pos)
                 $pos += 8
                 $length = [BitConverter]::ToUInt32($patch, $pos)
@@ -333,6 +341,9 @@ try {
             throw "Patched binary hash mismatch: $patchedHash"
         }
     }
+
+    Copy-Item -LiteralPath $patchFile -Destination (Join-Path $bin "jb-patch.bin") -Force
+    Remove-Item -LiteralPath (Join-Path $bin "claude-jb.applied") -Force -ErrorAction SilentlyContinue
 
     Copy-Item -LiteralPath $launcher -Destination $target -Force
 
