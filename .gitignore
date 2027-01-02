@@ -10,6 +10,8 @@ ClaudeCodeJbPatcher.exe
 dist/
 __pycache__/
 *.pyc
+/build/install.cmd
+/build/jailbreak-plugin.zip
 
 # local analysis artifacts (large, machine specific)
 analysis/
