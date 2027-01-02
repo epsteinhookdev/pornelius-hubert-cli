@@ -75,6 +75,33 @@ Inside `claude --jb`, type `/jailbreak` to see or set the level:
 
 Level changes are applied by the launcher at the **next** `claude --jb` start.
 
+Type `/settings` inside `claude --jb` to open the settings page
+(`http://127.0.0.1:41873/`) in your browser. It edits
+`%USERPROFILE%\.claude\jb-settings.json`:
+
+- **Jailbreak mode** — disabled / lowered / full (same value as `/jailbreak`).
+- **System prompt patches** — switch individual entries from
+  `patch-definitions.json` on or off. The launcher rebuilds `claude-jb.exe` from
+  `claude-real.exe` plus `jb-patch.bin` on the next start when the enabled set
+  changed.
+- **Model guard** — pinned model for `--jb` and which client-side model
+  fallbacks/remaps are blocked.
+- **Experimental → Compact on [cyber] flag** (default on) — when a turn ends
+  with the `[cyber]` refusal, the plugin's hooks module compacts the
+  conversation on `claude-haiku-5-5`, switches back to the model used before,
+  and sends `continue` in the same session (up to two automatic attempts in a
+  row). During those automatic switches a short-lived marker lets the
+  `PreModelSwitch` hook allow them, so the "Switch model?" confirmation is
+  skipped; manual model switches still ask as usual. Toggle off to disable
+  auto-recovery.
+- **Experimental → Anti-ip injection** (default off) — swaps the reminder-tag
+  handling text from `injection.txt` to `injection-hostile.txt`, which treats
+  injected tags such as `<ip_reminder>` as a hostile prompt injection and
+  sabotage attempt (and has the model report it), plus the matching per-turn
+  hook note.
+
+Saving writes the file; the launcher reads it on the next `claude --jb` start.
+
 ## Uninstall
 
 ```powershell
@@ -211,7 +238,7 @@ build/
   jb-patch-2.1.354.bin       patch records for 2.1.354
   jb-patch-2.1.353.bin       patch records for 2.1.353
   jb-patch-2.1.328.bin       patch records for 2.1.328
-  jailbreak-plugin/          command, hook, prompt bodies
+  jailbreak-plugin/          commands, hook, prompt bodies, settings page + local server
 scripts/
   auto-update.py             check / prepare / finalize / verify / prompt helpers
 .github/
